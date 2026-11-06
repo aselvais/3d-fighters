@@ -62,15 +62,28 @@ func _build_ui() -> void:
 	one.pressed.connect(_start.bind(false))
 	var two := _button(box, "2 PLAYERS")
 	two.pressed.connect(_start.bind(true))
+	var touch := _button(box, "")
+	touch.text = _touch_text()
+	touch.pressed.connect(func() -> void:
+		GameState.cycle_touch_mode()
+		touch.text = _touch_text())
 	var quit := _button(box, "QUIT")
 	quit.pressed.connect(get_tree().quit)
 	one.grab_focus()
 
-	var footer := _label("Arrow keys or mouse to choose  ·  Enter to select", 18, Color(1, 1, 1, 0.7))
+	var footer_text := "Arrow keys or mouse to choose  ·  Enter to select"
+	if DisplayServer.is_touchscreen_available():
+		footer_text = "Tap to choose"
+	var footer := _label(footer_text, 18, Color(1, 1, 1, 0.7))
 	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_top = -50
 	footer.offset_bottom = -20
 	root.add_child(footer)
+
+
+func _touch_text() -> String:
+	var mode: String = GameState.TouchMode.keys()[GameState.touch_mode]
+	return "TOUCH CONTROLS: %s" % mode
 
 
 func _label(text: String, size: int, color: Color) -> Label:

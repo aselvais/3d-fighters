@@ -53,6 +53,7 @@ var _timer_label: Label
 var _center_label: Label
 var _sub_label: Label
 var _help_label: Label
+var _touch: TouchControls
 
 
 func _enter_tree() -> void:
@@ -131,13 +132,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F2:
 				p1.is_cpu = not p1.is_cpu
 			KEY_ESCAPE:
-				Engine.time_scale = 1.0
-				get_tree().change_scene_to_file("res://scenes/menu.tscn")
+				_go_to_menu()
 				return
-	if phase == Phase.MATCH_OVER and event.is_action_pressed("ui_accept"):
-		wins = [0, 0]
-		round_num = 1
-		_start_round()
+	var tapped: bool = event is InputEventScreenTouch and event.pressed
+	if _touch != null and event is InputEventMouseButton and event.pressed:
+		tapped = true
+	if phase == Phase.MATCH_OVER and (event.is_action_pressed("ui_accept") or tapped):
+		_rematch()
+
+
+func _go_to_menu() -> void:
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _rematch() -> void:
+	wins = [0, 0]
+	round_num = 1
+	_start_round()
 
 
 # ---------------------------------------------------------------- rounds
@@ -211,7 +223,8 @@ func _finish_round(winner: Fighter, title: String) -> void:
 		return
 	if idx >= 0 and wins[idx] >= rounds_to_win:
 		phase = Phase.MATCH_OVER
-		_show_center("%s WINS THE MATCH" % winner.fighter_name.to_upper(), "Enter: rematch  ·  Esc: menu")
+		var hint := "Tap anywhere: rematch" if _touch != null else "Enter: rematch  ·  Esc: menu"
+		_show_center("%s WINS THE MATCH" % winner.fighter_name.to_upper(), hint)
 	else:
 		round_num += 1
 		_start_round()
@@ -335,6 +348,11 @@ func _build_hud() -> void:
 	_center_label = _label(hud, "", 84)
 	_sub_label = _label(hud, "", 30)
 	_help_label = _label(hud, "", 16)
+	if GameState.touch_controls_enabled():
+		_touch = TouchControls.new()
+		_touch.menu_pressed.connect(_go_to_menu)
+		layer.add_child(_touch)
+		_help_label.visible = false
 
 
 func _update_hud(delta: float) -> void:
