@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://i62amcptsmjt" path="res://scripts/stage.gd" id="2_jyhfs"]
 [ext_resource type="Script" uid="uid://wxwa8d6wujnp" path="res://scripts/fighter.gd" id="3_tbgi4"]
 [ext_resource type="PackedScene" uid="uid://bjxh1spwah4q8" path="res://assets/models/asian_fighter.glb" id="4_model"]
+[ext_resource type="PackedScene" uid="uid://denbm2v63cbsf" path="res://assets/models/suit_fighter.glb" id="5_model"]
 
 [node name="Main" type="Node3D" unique_id=357815763]
 script = ExtResource("1_sugp2")
@@ -40,6 +41,8 @@ glove_color = Color(0.1254902, 0.1254902, 0.14117648, 1)
 hair_color = Color(0.16470589, 0.101960786, 0.07058824, 1)
 bald = true
 beard = true
+model_scene = ExtResource("5_model")
+model_hip_height = 0.5
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2013248781]
 transform = Transform3D(1, 0, 0, 0, 0.9945219, 0.104528464, 0, -0.104528464, 0.9945219, 0, 1.6, 5.6)
