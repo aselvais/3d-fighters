@@ -116,6 +116,19 @@ const ATTACKS := {
 	set(value):
 		band_color = value
 		_rebuild()
+## Optional rigged model (glTF) that replaces the built-in shapes. Its skeleton
+## needs bones named hips, torso, head, upper_arm/forearm/thigh/shin .L/.R,
+## standing upright, facing +Z, with arms and legs hanging straight down.
+## The colour settings above are ignored when a model is set.
+@export var model_scene: PackedScene:
+	set(value):
+		model_scene = value
+		_rebuild()
+## Model hip height in its own units, used to scale it to the fighter's size.
+@export var model_hip_height := 0.48:
+	set(value):
+		model_hip_height = value
+		_rebuild()
 
 var facing := 1
 var health := 100
@@ -174,6 +187,14 @@ var _leg_f: Node3D
 var _knee_f: Node3D
 var _leg_b: Node3D
 var _knee_b: Node3D
+
+# Rigged model: its skeleton copies the joint rotations above every frame.
+const HIP_HEIGHT := 0.92
+var _skel: Skeleton3D
+var _skel_to_rig := Transform3D()  # skeleton space -> rig space
+var _bone_joint := {}  # bone index -> joint Node3D driving it
+var _joint_rest := {}  # joint Node3D -> rig-space transform with every angle at 0
+var _bone_order: Array[int] = []  # parents before children
 
 
 func _ready() -> void:
@@ -874,6 +895,96 @@ func _apply_pose(p: Dictionary) -> void:
 	var fall: float = p["fall"]
 	_body.rotation.z = deg_to_rad(fall)
 	_body.position.y = fall / 90.0 * 0.16
+	_sync_model()
+
+
+# ---------------------------------------------------------------- rigged model
+
+func _setup_model() -> void:
+	_skel = null
+	_bone_joint.clear()
+	_joint_rest.clear()
+	_bone_order.clear()
+	if model_scene == null:
+		return
+	var model := model_scene.instantiate() as Node3D
+	model.name = "Model"
+	# The model faces +Z; the rig faces +X. Scale so the hips line up.
+	var s := HIP_HEIGHT / maxf(model_hip_height, 0.01)
+	model.transform = Transform3D(Basis(Vector3.UP, PI / 2.0).scaled(Vector3.ONE * s), Vector3.ZERO)
+	_rig.add_child(model)
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		push_warning("%s: model has no Skeleton3D, it will not animate" % name)
+		return
+	_skel = found[0]
+	_skel_to_rig = _rig_space(_skel)
+	# The rig's +Z side ("front" limbs) is the model's right side.
+	var map := {
+		"hips": _hips, "torso": _torso, "head": _head,
+		"upper_arm.R": _arm_f, "forearm.R": _elbow_f, "upper_arm.L": _arm_b, "forearm.L": _elbow_b,
+		"thigh.R": _leg_f, "shin.R": _knee_f, "thigh.L": _leg_b, "shin.L": _knee_b,
+	}
+	for bone_name in map:
+		var b := _skel.find_bone(bone_name)
+		if b < 0:
+			push_warning("%s: model is missing bone '%s'" % [name, bone_name])
+			continue
+		_bone_joint[b] = map[bone_name]
+	# Joints are freshly built with every angle at 0, so this is their rest.
+	for j in map.values():
+		_joint_rest[j] = _rig_space(j)
+	for b in _skel.get_bone_count():
+		_add_bone_in_order(b)
+
+
+func _add_bone_in_order(b: int) -> void:
+	if b in _bone_order:
+		return
+	var p := _skel.get_bone_parent(b)
+	if p >= 0:
+		_add_bone_in_order(p)
+	_bone_order.append(b)
+
+
+## Transform of a node relative to the rig, built from local transforms so it
+## works before the node has a valid global transform.
+func _rig_space(n: Node3D) -> Transform3D:
+	var t := Transform3D()
+	var cur: Node = n
+	while cur != null and cur != _rig:
+		if cur is Node3D:
+			t = (cur as Node3D).transform * t
+		cur = cur.get_parent()
+	return t
+
+
+## Turns each mapped bone by the same amount its joint has turned from rest.
+func _sync_model() -> void:
+	if _skel == null or not is_instance_valid(_skel):
+		return
+	var to_skel := _skel_to_rig.affine_inverse()
+	var global := {}  # bone -> current skeleton-space pose
+	for b in _bone_order:
+		var parent := _skel.get_bone_parent(b)
+		var rest_local := _skel.get_bone_rest(b)
+		var pose: Transform3D
+		if _bone_joint.has(b):
+			var j: Node3D = _bone_joint[b]
+			# Joint motion since rest, in rig space, then moved to skeleton space.
+			var delta := to_skel * _rig_space(j) * (_joint_rest[j] as Transform3D).affine_inverse() * _skel_to_rig
+			var rest_global := _skel.get_bone_global_rest(b)
+			if parent < 0:
+				pose = delta * rest_global
+			else:
+				var parent_pose: Transform3D = global[parent]
+				pose = Transform3D(delta.basis.orthonormalized() * rest_global.basis, (parent_pose * rest_local).origin)
+		else:
+			pose = (global[parent] as Transform3D) * rest_local if parent >= 0 else rest_local
+		global[b] = pose
+		var local := pose if parent < 0 else (global[parent] as Transform3D).affine_inverse() * pose
+		_skel.set_bone_pose_position(b, local.origin)
+		_skel.set_bone_pose_rotation(b, local.basis.get_rotation_quaternion())
 
 
 # ---------------------------------------------------------------- body building
@@ -951,6 +1062,7 @@ func _rebuild() -> void:
 	_leg_b = leg_b[0]
 	_knee_b = leg_b[1]
 
+	_setup_model()
 	_pose = _poses["idle"].duplicate()
 	_apply_pose(_pose)
 
@@ -987,6 +1099,7 @@ func _part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInsta
 	m.mesh = mesh
 	m.position = pos
 	m.material_override = mat
+	m.visible = model_scene == null
 	parent.add_child(m)
 	return m
 
