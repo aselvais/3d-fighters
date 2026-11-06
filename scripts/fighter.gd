@@ -6,7 +6,8 @@ extends CharacterBody3D
 
 signal health_changed(fighter: Fighter)
 signal knocked_out(fighter: Fighter)
-signal got_hit(fighter: Fighter, at: Vector3, blocked: bool, combo: int)
+## move: the attack that landed (e.g. "jab", "high_kick", "throw_knee", "throw_slam").
+signal got_hit(fighter: Fighter, at: Vector3, blocked: bool, combo: int, move: String)
 signal combo_named(fighter: Fighter, combo_name: String)
 signal throw_broken(fighter: Fighter)
 
@@ -274,7 +275,7 @@ func receive_hit(atk: Dictionary, attacker: Fighter) -> String:
 		_set_state(State.BLOCKSTUN, true)
 		velocity.x = dir * push * 1.4
 		hitstop = HITSTOP
-		got_hit.emit(self, at, true, 0)
+		got_hit.emit(self, at, true, 0, attacker.attack_name)
 		return "block"
 
 	var was_stunned := state == State.HITSTUN or (state == State.KNOCKDOWN and airborne)
@@ -297,7 +298,7 @@ func receive_hit(atk: Dictionary, attacker: Fighter) -> String:
 		stun_frames = 12 + dmg_base
 		_set_state(State.HITSTUN, true)
 		velocity.x = dir * push * 2.0
-	got_hit.emit(self, at, false, combo_count)
+	got_hit.emit(self, at, false, combo_count, attacker.attack_name)
 	return "hit"
 
 
@@ -597,7 +598,7 @@ func _thrown_update() -> void:
 		position.x = tx + f * 0.7
 		position.y = 0.0
 		if state_frame in [12, 22, 32]:
-			got_hit.emit(self, global_position + Vector3(-f * 0.2, 1.0 * body_scale, 0.35), false, 0)
+			got_hit.emit(self, global_position + Vector3(-f * 0.2, 1.0 * body_scale, 0.35), false, 0, "throw_knee")
 
 	if state_frame >= THROW_FRAMES:
 		var dmg := maxi(1, roundi(float(ATTACKS[_throw_move]["dmg"]) * _thrower.power))
@@ -605,7 +606,7 @@ func _thrown_update() -> void:
 		health_changed.emit(self)
 		var dir := -f if _throw_move == "throw_toss" else f
 		_knockdown(dir, 2.0, 1.5)
-		got_hit.emit(self, global_position + Vector3(0, 0.4, 0.35), false, 0)
+		got_hit.emit(self, global_position + Vector3(0, 0.4, 0.35), false, 0, "throw_slam")
 		if health <= 0:
 			knocked_out.emit(self)
 

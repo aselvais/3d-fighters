@@ -33,6 +33,17 @@ var _round_token := 0
 const ORBIT_SENSITIVITY := 0.006
 const PITCH_MIN := -0.3
 const PITCH_MAX := 1.1
+const PUNCH_SFX := ["res://assets/sfx/Fist Punch 1.mp3", "res://assets/sfx/Fist Punch 2.mp3"]
+const KICK_SFX := [
+	"res://assets/sfx/Bollywood Punch 01.mp3", "res://assets/sfx/Bollywood Punch 02.mp3",
+	"res://assets/sfx/Bollywood Punch 03.mp3", "res://assets/sfx/Bollywood Punch 04.mp3",
+	"res://assets/sfx/Bollywood Punch 05.mp3",
+]
+var _punch_sounds: Array[AudioStream] = []
+var _kick_sounds: Array[AudioStream] = []
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_next := 0
+
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
 var _dragging := false
@@ -56,8 +67,36 @@ func _ready() -> void:
 		f.got_hit.connect(_on_got_hit)
 		f.combo_named.connect(_on_combo_named)
 		f.throw_broken.connect(_on_throw_broken)
+	p2.is_cpu = not GameState.two_players
+	_setup_audio()
 	_build_hud()
 	_start_round()
+
+
+func _setup_audio() -> void:
+	GameState.play_music(GameState.GAME_MUSIC, -9.0)
+	for path: String in PUNCH_SFX:
+		_punch_sounds.append(load(path))
+	for path: String in KICK_SFX:
+		_kick_sounds.append(load(path))
+	for i in 8:
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		_sfx_players.append(player)
+
+
+func _play_hit_sfx(move: String, blocked: bool) -> void:
+	var heavy := move.contains("kick") or move.contains("knee") or move == "sweep" or move == "throw_slam"
+	var pool := _kick_sounds if heavy else _punch_sounds
+	if pool.is_empty():
+		return
+	var player := _sfx_players[_sfx_next]
+	_sfx_next = (_sfx_next + 1) % _sfx_players.size()
+	player.stream = pool.pick_random()
+	# Blocked hits sound lighter and quieter.
+	player.pitch_scale = randf_range(0.92, 1.08) * (1.3 if blocked else 1.0)
+	player.volume_db = -12.0 if blocked else -2.0
+	player.play()
 
 
 func _setup_input() -> void:
@@ -91,6 +130,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				p2.is_cpu = not p2.is_cpu
 			KEY_F2:
 				p1.is_cpu = not p1.is_cpu
+			KEY_ESCAPE:
+				Engine.time_scale = 1.0
+				get_tree().change_scene_to_file("res://scenes/menu.tscn")
+				return
 	if phase == Phase.MATCH_OVER and event.is_action_pressed("ui_accept"):
 		wins = [0, 0]
 		round_num = 1
@@ -100,7 +143,14 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- rounds
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, true, false, true).timeout
+	# A child Timer (not a tree timer) so pending waits die quietly if we leave for the menu.
+	var t := Timer.new()
+	t.one_shot = true
+	t.ignore_time_scale = true
+	add_child(t)
+	t.start(seconds)
+	await t.timeout
+	t.queue_free()
 
 
 func _start_round() -> void:
@@ -161,7 +211,7 @@ func _finish_round(winner: Fighter, title: String) -> void:
 		return
 	if idx >= 0 and wins[idx] >= rounds_to_win:
 		phase = Phase.MATCH_OVER
-		_show_center("%s WINS THE MATCH" % winner.fighter_name.to_upper(), "Press Enter to rematch")
+		_show_center("%s WINS THE MATCH" % winner.fighter_name.to_upper(), "Enter: rematch  ·  Esc: menu")
 	else:
 		round_num += 1
 		_start_round()
@@ -214,8 +264,9 @@ func _update_camera(delta: float) -> void:
 	cam.v_offset = randf_range(-1.0, 1.0) * _shake * 0.12
 
 
-func _on_got_hit(f: Fighter, at: Vector3, blocked: bool, combo: int) -> void:
+func _on_got_hit(f: Fighter, at: Vector3, blocked: bool, combo: int, move: String) -> void:
 	_spawn_spark(at, blocked)
+	_play_hit_sfx(move, blocked)
 	_shake = maxf(_shake, 0.25 if blocked else 0.6)
 	if combo >= 2:
 		var bar := _bars[1 if f == p1 else 0]
@@ -338,7 +389,7 @@ func _update_hud(delta: float) -> void:
 	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_sub_label, Vector2(0, size.y * 0.36 + 110), Vector2(size.x, 50))
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help_label.text = "P1: WASD move · U I punch · J K kick · U+J / I+K throw (break: U / I) · hold back to block    |    P2: %s\nF1/F2 toggle CPU    |    drag mouse: rotate camera · right-click: reset view" \
+	_help_label.text = "P1: WASD move · U I punch · J K kick · U+J / I+K throw (break: U / I) · hold back to block    |    P2: %s\nF1/F2 toggle CPU    |    drag mouse: rotate camera · right-click: reset view    |    Esc: menu" \
 		% ("CPU" if p2.is_cpu else "arrows + numpad 4 5 1 2")
 	_place(_help_label, Vector2(0, size.y - 52), Vector2(size.x, 48))
 

@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://duwiolpsubr2c"
+path="res://.godot/imported/Bollywood Punch 02.mp3-8bc2e5287dde7f81100999160ae56061.mp3str"
+
+[deps]
+
+source_file="res://assets/sfx/Bollywood Punch 02.mp3"
+dest_files=["res://.godot/imported/Bollywood Punch 02.mp3-8bc2e5287dde7f81100999160ae56061.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

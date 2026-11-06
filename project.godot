@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="3d-fighters"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
+GameState="*res://scripts/game_state.gd"
 
 [display]
 
