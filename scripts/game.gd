@@ -29,6 +29,14 @@ var time_left := 0.0
 var _shake := 0.0
 var _round_token := 0
 
+# Mouse orbit: hold left button and drag to rotate, right-click to reset.
+const ORBIT_SENSITIVITY := 0.006
+const PITCH_MIN := -0.3
+const PITCH_MAX := 1.1
+var _orbit_yaw := 0.0
+var _orbit_pitch := 0.0
+var _dragging := false
+
 var _bars: Array[Dictionary] = []
 var _timer_label: Label
 var _center_label: Label
@@ -68,6 +76,15 @@ func _setup_input() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = event.pressed
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			_orbit_yaw = 0.0
+			_orbit_pitch = 0.0
+	elif event is InputEventMouseMotion and _dragging:
+		_orbit_yaw -= event.relative.x * ORBIT_SENSITIVITY
+		_orbit_pitch = clampf(_orbit_pitch + event.relative.y * ORBIT_SENSITIVITY, PITCH_MIN, PITCH_MAX)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_F1:
@@ -183,9 +200,15 @@ func _update_camera(delta: float) -> void:
 	var b := p2.global_position
 	var mid_x := (a.x + b.x) * 0.5
 	var dist := absf(a.x - b.x)
-	var target := Vector3(mid_x, 1.6 + maxf(a.y, b.y) * 0.3, clampf(3.0 + dist * 0.8, 4.4, 8.0))
-	cam.global_position = cam.global_position.lerp(target, 1.0 - exp(-6.0 * delta))
-	cam.look_at(Vector3(cam.global_position.x, 1.05, 0.0))
+	var focus := Vector3(mid_x, 1.05, 0.0)
+	# Default side-view offset from the focus point, then orbited by the mouse.
+	var offset := Vector3(0.0, 0.55 + maxf(a.y, b.y) * 0.3, clampf(3.0 + dist * 0.8, 4.4, 8.0))
+	offset = offset.rotated(Vector3.RIGHT, -_orbit_pitch).rotated(Vector3.UP, _orbit_yaw)
+	var target := focus + offset
+	target.y = maxf(target.y, 0.3)
+	var follow := 18.0 if _dragging else 6.0
+	cam.global_position = cam.global_position.lerp(target, 1.0 - exp(-follow * delta))
+	cam.look_at(focus)
 	_shake = maxf(0.0, _shake - delta * 3.0)
 	cam.h_offset = randf_range(-1.0, 1.0) * _shake * 0.12
 	cam.v_offset = randf_range(-1.0, 1.0) * _shake * 0.12
@@ -315,9 +338,9 @@ func _update_hud(delta: float) -> void:
 	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_sub_label, Vector2(0, size.y * 0.36 + 110), Vector2(size.x, 50))
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help_label.text = "P1: WASD move · U I punch · J K kick · U+J / I+K throw (break: U / I) · hold back to block    |    P2: %s    |    F1/F2 toggle CPU" \
+	_help_label.text = "P1: WASD move · U I punch · J K kick · U+J / I+K throw (break: U / I) · hold back to block    |    P2: %s\nF1/F2 toggle CPU    |    drag mouse: rotate camera · right-click: reset view" \
 		% ("CPU" if p2.is_cpu else "arrows + numpad 4 5 1 2")
-	_place(_help_label, Vector2(0, size.y - 34), Vector2(size.x, 30))
+	_place(_help_label, Vector2(0, size.y - 52), Vector2(size.x, 48))
 
 
 func _show_center(text: String, sub: String) -> void:
