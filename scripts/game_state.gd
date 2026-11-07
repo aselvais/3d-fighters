@@ -18,6 +18,20 @@ const CHARACTERS := [
 		"hip": 0.46, "walk": 2.2, "back": 1.7, "power": 1.12, "scale": 1.05},
 	{"name": "Ironbull", "style": "Tank", "model": "res://assets/models/armored_brute.glb",
 		"hip": 0.48, "walk": 2.0, "back": 1.5, "power": 1.2, "scale": 1.1},
+	# For these, "hip" is chosen to give a believable overall height
+	# (short-legged characters would be giants if scaled by their hips).
+	{"name": "Gizmo", "style": "Trickster", "model": "res://assets/models/steam_mouse.glb",
+		"hip": 0.625, "walk": 2.8, "back": 2.1, "power": 0.9, "scale": 1.0},
+	{"name": "Mire", "style": "Brute", "model": "res://assets/models/ghoul.glb",
+		"hip": 0.45, "walk": 2.0, "back": 1.5, "power": 1.18, "scale": 1.08},
+	{"name": "Bramble", "style": "Wildcard", "model": "res://assets/models/bramble.glb",
+		"hip": 0.56, "walk": 2.3, "back": 1.8, "power": 1.05, "scale": 1.0},
+	{"name": "Yuki", "style": "Speedster", "model": "res://assets/models/schoolgirl.glb",
+		"hip": 0.53, "walk": 2.8, "back": 2.1, "power": 0.9, "scale": 1.0},
+	{"name": "Vera", "style": "Technical", "model": "res://assets/models/officer.glb",
+		"hip": 0.5, "walk": 2.4, "back": 1.9, "power": 1.05, "scale": 1.0},
+	{"name": "Snark", "style": "Agile", "model": "res://assets/models/imp_demon.glb",
+		"hip": 0.61, "walk": 2.7, "back": 2.1, "power": 0.95, "scale": 1.0},
 ]
 ## Set by the character select screen: indexes into CHARACTERS.
 var p1_character := 0

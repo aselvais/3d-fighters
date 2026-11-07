@@ -1,14 +1,16 @@
 extends Node3D
-## Character select: the four fighters stand in a row. Player 1 picks, then
-## player 2 (or, against the CPU, a random other fighter), then the fight starts.
-## Keys: left/right + Enter, Esc to go back. Mouse/touch: tap a fighter.
+## Character select: all fighters stand in a long row and the camera glides
+## to the highlighted one. Player 1 picks, then player 2 (or, against the CPU,
+## a random other fighter), then the fight starts.
+## Keys: left/right + Enter, Esc to go back. Mouse/touch: tap a fighter to
+## bring it to the middle, tap it again (or the arrows) to choose.
 
 const GOLD := Color(1.0, 0.82, 0.3)
-const SPACING := 0.95
+const SPACING := 1.05
 ## Same scale as in the fight: hips at this height (times the character's size).
 const HIP_HEIGHT := 0.92
-const LOOK_AT := Vector3(0, 0.9, 0)
-const CAM_DISTANCE := 4.0
+const LOOK_AT := Vector3(0, 0.95, 0)
+const CAM_DISTANCE := 5.6
 
 @onready var cam: Camera3D = $Camera3D
 
@@ -18,27 +20,32 @@ var _cursor := 0
 var _picking := 1  # which player is choosing; 0 once both are chosen
 var _picks := [-1, -1]
 var _time := 0.0
+var _cam_x := 0.0
 
 var _spot: SpotLight3D
 var _ring: MeshInstance3D
 var _title: Label
 var _names: Array[Label] = []
+var _counter: Label
 
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	GameState.play_music(GameState.MENU_MUSIC, -6.0)
-	cam.fov = 40.0
+	cam.fov = 34.0
 	_build_fighters()
 	_build_ui()
 	_cursor = GameState.p1_character
+	_cam_x = _models[_cursor].position.x
 	_refresh()
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	cam.position = LOOK_AT + Vector3(sin(_time * 0.2) * 0.05, 0.05, CAM_DISTANCE)
-	cam.look_at(LOOK_AT)
+	_cam_x = lerpf(_cam_x, _models[_cursor].position.x, 1.0 - exp(-5.0 * delta))
+	var look := LOOK_AT + Vector3(_cam_x, 0, 0)
+	cam.position = look + Vector3(sin(_time * 0.2) * 0.05, 0.05, CAM_DISTANCE)
+	cam.look_at(look)
 	for idler in _idlers:
 		idler.update(delta)
 	# The highlighted fighter steps forward and faces the camera.
@@ -57,28 +64,31 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and _picking > 0:
-		var i := _fighter_at(event.position)
-		if i >= 0 and i != _cursor:
-			_cursor = i
-			_refresh()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var i := _fighter_at(event.position)
 		if i >= 0 and _picking > 0:
-			_cursor = i
-			_confirm()
+			if i == _cursor:
+				_confirm()
+			else:
+				_cursor = i
+				_refresh()
 	elif event.is_action_pressed("ui_cancel"):
 		_back()
 	elif _picking == 0:
 		return
 	elif event.is_action_pressed("ui_left"):
-		_cursor = posmod(_cursor - 1, _models.size())
-		_refresh()
+		_step(-1)
 	elif event.is_action_pressed("ui_right"):
-		_cursor = posmod(_cursor + 1, _models.size())
-		_refresh()
+		_step(1)
 	elif event.is_action_pressed("ui_accept"):
 		_confirm()
+
+
+func _step(dir: int) -> void:
+	if _picking == 0:
+		return
+	_cursor = posmod(_cursor + dir, _models.size())
+	_refresh()
 
 
 func _confirm() -> void:
@@ -87,7 +97,7 @@ func _confirm() -> void:
 	_picks[_picking - 1] = _cursor
 	if _picking == 1 and GameState.two_players:
 		_picking = 2
-		_cursor = GameState.p2_character if GameState.p2_character != _picks[0] else posmod(_picks[0] + 1, 4)
+		_cursor = GameState.p2_character if GameState.p2_character != _picks[0] else posmod(_picks[0] + 1, _models.size())
 		_refresh()
 		return
 	_picking = 0
@@ -109,12 +119,13 @@ func _cpu_pick() -> void:
 			others.append(i)
 	var choice: int = others.pick_random()
 	_title.text = "CPU IS CHOOSING..."
-	var steps := 9 + others.find(choice)
+	# One lap along the row, slowing down as it lands.
+	var steps := others.size() + others.find(choice)
 	for s in steps:
 		_cursor = others[s % others.size()]
-		_place_labels()
 		_refresh_labels()
-		await get_tree().create_timer(0.07 + s * 0.02).timeout
+		var t := float(s) / steps
+		await get_tree().create_timer(0.04 + 0.22 * t * t).timeout
 	_cursor = choice
 	_picks[1] = choice
 
@@ -131,8 +142,9 @@ func _back() -> void:
 
 
 func _rest_yaw(i: int) -> float:
-	# Turned a little toward the middle of the row.
-	return -(i - 1.5) * 9.0
+	# Turned a little toward the highlighted fighter in the middle.
+	return clampf(-(i - _cursor) * 12.0, -30.0, 30.0)
+
 
 
 # ---------------------------------------------------------------- fighters
@@ -223,6 +235,33 @@ func _build_ui() -> void:
 		root.add_child(name_label)
 		_names.append(name_label)
 
+	# Arrows for mouse and touch, and a "3 / 11" counter.
+	for dir in [-1, 1]:
+		var arrow := Button.new()
+		arrow.text = "◀" if dir < 0 else "▶"
+		arrow.flat = true
+		arrow.focus_mode = Control.FOCUS_NONE
+		arrow.add_theme_font_size_override("font_size", 44)
+		arrow.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+		arrow.add_theme_color_override("font_hover_color", GOLD)
+		arrow.add_theme_constant_override("outline_size", 6)
+		arrow.add_theme_color_override("font_outline_color", Color.BLACK)
+		arrow.anchor_top = 0.5
+		arrow.anchor_bottom = 0.5
+		arrow.anchor_left = 0.0 if dir < 0 else 1.0
+		arrow.anchor_right = arrow.anchor_left
+		arrow.offset_left = 8 if dir < 0 else -72
+		arrow.offset_right = arrow.offset_left + 64
+		arrow.offset_top = -40
+		arrow.offset_bottom = 40
+		arrow.pressed.connect(_step.bind(dir))
+		root.add_child(arrow)
+	_counter = _label("", 18, Color(1, 1, 1, 0.7))
+	_counter.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_counter.offset_top = 66
+	_counter.offset_bottom = 92
+	root.add_child(_counter)
+
 	var back := Button.new()
 	back.text = "‹ BACK"
 	back.flat = true
@@ -234,8 +273,8 @@ func _build_ui() -> void:
 	back.pressed.connect(_back)
 	root.add_child(back)
 
-	var hint := "Tap a fighter to choose" if DisplayServer.is_touchscreen_available() \
-		else "Left / right or mouse to choose  ·  Enter or click to select  ·  Esc: back"
+	var hint := "Tap a fighter to bring it forward, tap again to choose" if DisplayServer.is_touchscreen_available() \
+		else "Left / right to browse  ·  Enter to select  ·  Click a fighter, click again to select  ·  Esc: back"
 	var footer := _label(hint, 16, Color(1, 1, 1, 0.7))
 	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_top = -36
@@ -256,6 +295,7 @@ func _refresh() -> void:
 
 
 func _refresh_labels() -> void:
+	_counter.text = "%d / %d" % [_cursor + 1, _names.size()]
 	var p2_tag := "P2" if GameState.two_players else "CPU"
 	for i in _names.size():
 		var lit := i == _cursor or i in _picks
