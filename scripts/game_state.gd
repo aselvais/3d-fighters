@@ -7,6 +7,34 @@ const GAME_MUSIC := "res://assets/music/game.mp3"
 ## Set by the menu: false = player vs CPU, true = two humans.
 var two_players := false
 
+## Playable characters. "hip" is the model's hip height in its own units
+## (used to scale it to fighter size); the rest are Fighter stats.
+const CHARACTERS := [
+	{"name": "Sora", "style": "Balanced", "model": "res://assets/models/asian_fighter.glb",
+		"hip": 0.48, "walk": 2.4, "back": 1.8, "power": 1.0, "scale": 1.0},
+	{"name": "Lena", "style": "Quick", "model": "res://assets/models/fighter_outfit.glb",
+		"hip": 0.556, "walk": 2.7, "back": 2.0, "power": 0.92, "scale": 1.0},
+	{"name": "Grimhorn", "style": "Heavy hitter", "model": "res://assets/models/skull_warrior.glb",
+		"hip": 0.46, "walk": 2.2, "back": 1.7, "power": 1.12, "scale": 1.05},
+	{"name": "Ironbull", "style": "Tank", "model": "res://assets/models/armored_brute.glb",
+		"hip": 0.48, "walk": 2.0, "back": 1.5, "power": 1.2, "scale": 1.1},
+]
+## Set by the character select screen: indexes into CHARACTERS.
+var p1_character := 0
+var p2_character := 1
+
+
+## Sets up a fighter as one of the CHARACTERS.
+func apply_character(f: Fighter, index: int) -> void:
+	var c: Dictionary = CHARACTERS[index]
+	f.fighter_name = c["name"]
+	f.walk_speed = c["walk"]
+	f.back_speed = c["back"]
+	f.power = c["power"]
+	f.body_scale = c["scale"]
+	f.model_hip_height = c["hip"]
+	f.model_scene = load(c["model"])
+
 ## On-screen controls for player 1. AUTO shows them on touchscreen devices.
 enum TouchMode { AUTO, ON, OFF }
 const SETTINGS_PATH := "user://settings.cfg"

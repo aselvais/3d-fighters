@@ -61,6 +61,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	GameState.apply_character(p1, GameState.p1_character)
+	GameState.apply_character(p2, GameState.p2_character)
 	p1.opponent = p2
 	p2.opponent = p1
 	for f: Fighter in [p1, p2]:

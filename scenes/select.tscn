@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/select.gd" id="1_select"]
+[ext_resource type="Script" path="res://scripts/stage.gd" id="2_stage"]
+
+[node name="Select" type="Node3D"]
+script = ExtResource("1_select")
+
+[node name="Stage" type="Node3D" parent="."]
+script = ExtResource("2_stage")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
