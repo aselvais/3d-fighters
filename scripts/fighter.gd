@@ -926,7 +926,7 @@ func _setup_model() -> void:
 		"thigh.R": _leg_f, "shin.R": _knee_f, "thigh.L": _leg_b, "shin.L": _knee_b,
 	}
 	for bone_name in map:
-		var b := _skel.find_bone(bone_name)
+		var b := _find_bone(bone_name)
 		if b < 0:
 			push_warning("%s: model is missing bone '%s'" % [name, bone_name])
 			continue
@@ -936,6 +936,28 @@ func _setup_model() -> void:
 		_joint_rest[j] = _rig_space(j)
 	for b in _skel.get_bone_count():
 		_add_bone_in_order(b)
+
+
+## Mixamo names for each bone, so Mixamo-rigged models work without renaming.
+const MIXAMO_BONES := {
+	"hips": "Hips", "torso": "Spine", "head": "Head",
+	"upper_arm.R": "RightArm", "forearm.R": "RightForeArm",
+	"upper_arm.L": "LeftArm", "forearm.L": "LeftForeArm",
+	"thigh.R": "RightUpLeg", "shin.R": "RightLeg",
+	"thigh.L": "LeftUpLeg", "shin.L": "LeftLeg",
+}
+
+
+func _find_bone(bone_name: String) -> int:
+	var b := _skel.find_bone(bone_name)
+	if b >= 0 or not MIXAMO_BONES.has(bone_name):
+		return b
+	# The importer may turn "mixamorig:" into "mixamorig_".
+	for prefix in ["mixamorig:", "mixamorig_", ""]:
+		b = _skel.find_bone(prefix + MIXAMO_BONES[bone_name])
+		if b >= 0:
+			return b
+	return -1
 
 
 func _add_bone_in_order(b: int) -> void:
